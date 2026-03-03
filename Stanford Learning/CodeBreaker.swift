@@ -16,9 +16,15 @@ struct CodeBreaker{
     var attempts: [Code] = []
     var pegChoices: [Peg] = [.red, .green, .blue, .yellow]
     
+    init(pegChoices: [Peg] = [.red, .green, .blue, .yellow]){
+            self.pegChoices = pegChoices
+        masterCode.randomiser(from: pegChoices)
+        print(masterCode)
+    }
+    
    mutating func attemptGuess(){
         var attempt = guess
-        attempt.kind = .guess
+       attempt.kind = .attempt(guess.match(against: masterCode))
         attempts.append(attempt)
     }
     
@@ -37,16 +43,50 @@ struct CodeBreaker{
 
 struct Code{
     var kind : Kind
-    var pegs: [Peg] = [.green, .red, .red, .yellow]
+    var pegs: [Peg] = Array(repeating: Code.missing, count: 4)
     
     static let missing: Peg = Color.clear
     
-    enum Kind{
+    enum Kind: Equatable {
         case master
         case guess
-        case attempt
+        case attempt([Match])
         case unknown
     }
     
+    mutating func randomiser(from pegChoice: [Peg]){
+        for index in pegChoice.indices{
+            pegs[index] = pegChoice.randomElement() ?? Code.missing
+        }
+    }
+    
+    var matches: [Match] {
+       switch kind{
+            case .attempt(let matches):
+           return matches
+       default:
+           return []
+        }
+    }
+    
+    func match(against otherCode: Code) -> [Match]{
+        var results: [Match] = Array(repeating: .nomatch, count: pegs.count)
+        var pegsToMatch = otherCode.pegs
+        for index in pegs.indices.reversed(){
+            if pegsToMatch.count > index, pegsToMatch[index] == pegs[index]{
+                results[index] = .exact
+                pegsToMatch.remove(at: index)
+            }
+        }
+        for index in pegs.indices{
+            if results[index] != .exact{
+                if let matchIndex = pegsToMatch.firstIndex(of: pegs[index]){
+                    results[index] = .inexact
+                    pegsToMatch.remove(at: matchIndex)
+                }
+            }
+        }
+        return results
+    }
 }
 
